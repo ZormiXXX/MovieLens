@@ -1,7 +1,7 @@
 import re
 import urllib.request
 
-from .common import guess_file, movie_genre_map, movie_title_map, read_csv, sorted_dict_by_value, try_int
+from .common import guess_file, movie_info_map, read_csv, sorted_dict_by_value, try_int, validate_columns
 
 
 class Links:
@@ -10,12 +10,21 @@ class Links:
     If the Internet is unavailable, methods still return correct types using local data.
     """
 
-    def __init__(self, path_to_the_file, movies_path=None):
+    def __init__(self, path_to_the_file, movies_path=None, use_network=False):
         self.path = path_to_the_file
-        self.data = read_csv(path_to_the_file)
+        links_data = read_csv(path_to_the_file)
+        validate_columns(links_data, ["movieId", "imdbId", "tmdbId"], "links.csv")
         self.movies_path = movies_path or guess_file(path_to_the_file, "movies.csv")
-        self.titles = movie_title_map(self.movies_path)
-        self.genres = movie_genre_map(self.movies_path)
+        self.movie_info = movie_info_map(self.movies_path)
+        self.data = []
+        for row in links_data:
+            movie_id = try_int(row["movieId"])
+            movie = self.movie_info.get(movie_id, {"title": "", "genres": ""})
+            combined = dict(row)
+            combined["title"] = movie["title"]
+            combined["genres"] = movie["genres"]
+            self.data.append(combined)
+        self.use_network = use_network
         self._imdb_cache = {}
 
     def _row_by_movie(self, movie_id):
@@ -29,6 +38,8 @@ class Links:
         return "https://www.imdb.com/title/tt" + str(imdb_id).zfill(7) + "/"
 
     def _load_imdb_page(self, imdb_id):
+        if not self.use_network:
+            return ""
         if imdb_id in self._imdb_cache:
             return self._imdb_cache[imdb_id]
         url = self._imdb_url(imdb_id)
@@ -63,9 +74,9 @@ class Links:
         if row is None:
             return ""
         if field == "title":
-            return self.titles.get(try_int(movie_id), "")
+            return row.get("title", "")
         if field == "genres":
-            return self.genres.get(try_int(movie_id), "")
+            return row.get("genres", "")
         if field == "imdb url":
             return self._imdb_url(row["imdbId"])
         if field == "tmdb url" and row.get("tmdbId"):
@@ -151,7 +162,7 @@ class Links:
             result.append(
                 {
                     "movieId": movie_id,
-                    "title": self.titles.get(movie_id, ""),
+                    "title": row.get("title", ""),
                     "imdb": self._imdb_url(row["imdbId"]),
                     "tmdb": "https://www.themoviedb.org/movie/" + row["tmdbId"] if row.get("tmdbId") else "",
                 }

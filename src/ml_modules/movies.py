@@ -1,4 +1,4 @@
-from .common import read_csv, sorted_dict_by_value, try_int, year_from_title
+from .common import read_csv, sorted_dict_by_value, try_int, validate_columns, year_from_title
 
 
 class Movies:
@@ -9,6 +9,7 @@ class Movies:
     def __init__(self, path_to_the_file):
         self.path = path_to_the_file
         self.data = read_csv(path_to_the_file)
+        validate_columns(self.data, ["movieId", "title", "genres"], "movies.csv")
 
     def dist_by_release(self):
         release_years = {}

@@ -44,6 +44,14 @@ def read_csv(path_to_the_file, limit=DATA_LIMIT):
     return rows
 
 
+def validate_columns(rows, required_columns, filename):
+    if not rows:
+        return
+    missing = [column for column in required_columns if column not in rows[0]]
+    if missing:
+        raise ValueError(filename + " has wrong structure. Missing columns: " + ", ".join(missing))
+
+
 def try_int(value, default=0):
     try:
         return int(value)
@@ -130,3 +138,17 @@ def movie_genre_map(movies_path):
     for row in read_csv(movies_path):
         genres[try_int(row.get("movieId"))] = row.get("genres", "")
     return genres
+
+
+def movie_info_map(movies_path):
+    movies = {}
+    if not os.path.exists(movies_path):
+        return movies
+    rows = read_csv(movies_path)
+    validate_columns(rows, ["movieId", "title", "genres"], "movies.csv")
+    for row in rows:
+        movies[try_int(row.get("movieId"))] = {
+            "title": row.get("title", ""),
+            "genres": row.get("genres", ""),
+        }
+    return movies

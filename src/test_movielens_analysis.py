@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from movielens_analysis import Links, Movies, Ratings, Tags
+from movielens_analysis import Links, Movies, Ratings, Tags, invalid_files_demo
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -49,6 +49,11 @@ def test_movies_dist_by_release(movies):
     assert is_sorted_desc(result.values())
 
 
+def test_movies_constructor_checks_wrong_file():
+    with pytest.raises(ValueError):
+        Movies(DATA_DIR / "ratings.csv")
+
+
 def test_movies_dist_by_genres(movies):
     result = movies.dist_by_genres()
     assert isinstance(result, dict)
@@ -89,6 +94,11 @@ def test_tags_most_words(tags):
     assert all(isinstance(tag, str) for tag in result)
     assert all(isinstance(words, int) for words in result.values())
     assert is_sorted_desc(result.values())
+
+
+def test_tags_constructor_checks_wrong_file():
+    with pytest.raises(ValueError):
+        Tags(DATA_DIR / "movies.csv")
 
 
 def test_tags_longest(tags):
@@ -137,6 +147,18 @@ def test_ratings_movies_dist_by_year(ratings):
     assert all(isinstance(year, int) for year in result)
     assert all(isinstance(count, int) for count in result.values())
     assert is_sorted_asc(result.keys())
+
+
+def test_ratings_constructor_merges_movies_data(ratings):
+    first_row = ratings.data[0]
+    assert "title" in first_row
+    assert "genres" in first_row
+    assert first_row["title"] == "Toy Story (1995)"
+
+
+def test_ratings_constructor_checks_wrong_file():
+    with pytest.raises(ValueError):
+        Ratings(DATA_DIR / "movies.csv", DATA_DIR / "movies.csv")
 
 
 def test_ratings_movies_dist_by_rating(ratings):
@@ -200,6 +222,10 @@ def test_ratings_users_dist_by_num_of_ratings(ratings):
     assert is_sorted_desc(result.values())
 
 
+def test_ratings_users_inherits_from_movies(ratings):
+    assert isinstance(ratings.users, ratings.Movies)
+
+
 def test_ratings_users_dist_by_rating(ratings):
     result = ratings.users.dist_by_rating("average")
     assert isinstance(result, dict)
@@ -242,6 +268,35 @@ def test_links_get_imdb(links):
     assert all(isinstance(row[0], int) for row in result)
     assert all(isinstance(row[1], str) for row in result)
     assert all(row[2].startswith("https://www.imdb.com/title/tt") for row in result)
+
+
+def test_links_constructor_merges_movies_data(links):
+    first_row = links.data[0]
+    assert "title" in first_row
+    assert "genres" in first_row
+    assert first_row["title"] == "Toy Story (1995)"
+
+
+def test_links_constructor_checks_wrong_file():
+    with pytest.raises(ValueError):
+        Links(DATA_DIR / "movies.csv", DATA_DIR / "movies.csv")
+
+
+def test_links_http_errors_are_handled(monkeypatch):
+    links_object = Links(DATA_DIR / "links.csv", DATA_DIR / "movies.csv", use_network=True)
+
+    def broken_urlopen(request, timeout=4):
+        raise OSError("network is down")
+
+    monkeypatch.setattr("urllib.request.urlopen", broken_urlopen)
+    result = links_object.get_imdb([1], ["Title", "Director"])
+    assert result == [[1, "Toy Story (1995)", "Unknown"]]
+
+
+def test_invalid_files_demo_returns_handled_errors():
+    result = invalid_files_demo()
+    assert isinstance(result, dict)
+    assert all("wrong structure" in message for message in result.values())
 
 
 def test_links_top_directors(links):

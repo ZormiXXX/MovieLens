@@ -1,4 +1,4 @@
-from .common import read_csv, sorted_dict_by_value, try_int
+from .common import read_csv, sorted_dict_by_value, try_int, validate_columns
 
 
 class Tags:
@@ -9,6 +9,7 @@ class Tags:
     def __init__(self, path_to_the_file):
         self.path = path_to_the_file
         self.data = read_csv(path_to_the_file)
+        validate_columns(self.data, ["userId", "movieId", "tag", "timestamp"], "tags.csv")
 
     def _unique_tags(self):
         tags = []

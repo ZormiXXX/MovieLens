@@ -18,6 +18,25 @@ def data_path(filename):
     return path
 
 
+def invalid_files_demo():
+    checks = {
+        "Movies with ratings.csv": (Movies, (data_path("ratings.csv"),)),
+        "Tags with movies.csv": (Tags, (data_path("movies.csv"),)),
+        "Ratings with movies.csv": (Ratings, (data_path("movies.csv"), data_path("movies.csv"))),
+        "Links with movies.csv": (Links, (data_path("movies.csv"), data_path("movies.csv"))),
+    }
+    result = {}
+    for name, check in checks.items():
+        class_name = check[0]
+        arguments = check[1]
+        try:
+            class_name(*arguments)
+            result[name] = "error was not raised"
+        except ValueError as error:
+            result[name] = str(error)
+    return result
+
+
 class Tests:
     """
     Небольшие pytest-тесты. Я держу их рядом с проектом,

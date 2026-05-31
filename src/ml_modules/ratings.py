@@ -2,14 +2,14 @@ from .common import (
     guess_file,
     mean,
     median,
-    movie_genre_map,
-    movie_title_map,
+    movie_info_map,
     read_csv,
     sorted_dict_by_key,
     sorted_dict_by_value,
     try_float,
     try_int,
     unix_year,
+    validate_columns,
     variance,
 )
 
@@ -21,15 +21,26 @@ class Ratings:
 
     def __init__(self, path_to_the_file, movies_path=None):
         self.path = path_to_the_file
-        self.data = read_csv(path_to_the_file)
+        ratings_data = read_csv(path_to_the_file)
+        validate_columns(ratings_data, ["userId", "movieId", "rating", "timestamp"], "ratings.csv")
         self.movies_path = movies_path or guess_file(path_to_the_file, "movies.csv")
-        self.movie_titles = movie_title_map(self.movies_path)
-        self.movie_genres = movie_genre_map(self.movies_path)
+        self.movie_info = movie_info_map(self.movies_path)
+        self.data = []
+        for row in ratings_data:
+            movie_id = try_int(row["movieId"])
+            movie = self.movie_info.get(movie_id, {"title": "movieId " + str(movie_id), "genres": ""})
+            combined = dict(row)
+            combined["title"] = movie["title"]
+            combined["genres"] = movie["genres"]
+            self.data.append(combined)
         self.movies = self.Movies(self)
         self.users = self.Users(self)
 
     def _title(self, movie_id):
-        return self.movie_titles.get(movie_id, "movieId " + str(movie_id))
+        movie = self.movie_info.get(movie_id)
+        if movie:
+            return movie["title"]
+        return "movieId " + str(movie_id)
 
     def _ratings_by_movie(self):
         grouped = {}
@@ -86,7 +97,7 @@ class Ratings:
         def top_genres_by_rating(self, n):
             genres = {}
             for movie_id, movie_ratings in self.parent._ratings_by_movie().items():
-                genre_line = self.parent.movie_genres.get(movie_id, "")
+                genre_line = self.parent.movie_info.get(movie_id, {}).get("genres", "")
                 for genre in genre_line.split("|"):
                     if genre:
                         genres.setdefault(genre, []).extend(movie_ratings)
@@ -95,14 +106,14 @@ class Ratings:
                 result[genre] = round(mean(values), 2)
             return sorted_dict_by_value(result, limit=try_int(n))
 
-    class Users:
+    class Users(Movies):
         """
         Анализ пользователей. Методы похожи на методы для фильмов,
         только группировка идет по userId.
         """
 
         def __init__(self, parent):
-            self.parent = parent
+            super().__init__(parent)
 
         def dist_by_num_of_ratings(self):
             users = {}
